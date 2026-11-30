@@ -1,5 +1,5 @@
 ---
-name: Pocztówka „Capitalism is dead. Long live technofeudalism”
+name: Grafika „Capitalism is dead. Long live technofeudalism”
 summary: Pocztówka z ilustracją autorstwa Mai Starakiewicz
 active: true
 soldOut: false
@@ -9,7 +9,7 @@ images:
 variants:
   - label: Pocztówka „Capitalism is dead. Long live technofeudalism”
     sku: MAKROSKOP-POCZTOWKA
-    price: 1000
+    price: 1500
     available: true
 ---
 

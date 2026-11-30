@@ -1,5 +1,5 @@
 ---
-name: Pocztówka „Pies”
+name: Grafika „Pies”
 summary: Pocztówka z ilustracją autorstwa Mai Starakiewicz, format A5, papier Tintoretto Gesso 300g
 active: true
 soldOut: false
@@ -10,7 +10,7 @@ images:
 variants:
   - label: Pocztówka „Pies”
     sku: PIES-POCZTOWKA
-    price: 1500
+    price: 2400
     available: true
 ---
 
