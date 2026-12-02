@@ -1,0 +1,7 @@
+# The site's address is grupa.robocza.org. Redirect www to it: the InPost Geowidget token only
+# works on the domains it was generated for, so the widget fails on www ("Brak dostępu").
+[[redirects]]
+  from = "https://www.grupa.robocza.org/*"
+  to = "https://grupa.robocza.org/:splat"
+  status = 301
+  force = true
