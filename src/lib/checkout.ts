@@ -1,5 +1,5 @@
 import {MAX_QUANTITY} from './cart';
-import {isDeliveryMethod, type Delivery} from './shipping';
+import {isDeliveryMethod, isOfferedFor, type Delivery} from './shipping';
 
 // Validation of the order the browser sends to /api/checkout. Only SKUs, quantities and
 // the delivery choice are taken from the request; names and prices come from the catalog.
@@ -17,9 +17,14 @@ export interface OrderLine {
     quantity: number;
 }
 
+// Where the order comes from: the cart, or the buy-now page of a single product (/sklep/kup/<slug>), which
+// leaves the cart alone.
+export type OrderSource = 'cart' | 'direct';
+
 export interface Order {
     lines: OrderLine[];
     delivery: Delivery;
+    source: OrderSource;
 }
 
 export type ParseResult = {order: Order} | {error: string};
@@ -33,7 +38,10 @@ export function parseOrder(body: unknown, lookup: (sku: string) => CatalogLookup
     if (typeof body !== 'object' || body === null) {
         return {error: 'Nieprawidłowe zamówienie.'};
     }
-    const {items, delivery} = body as {items?: unknown, delivery?: unknown};
+    const {items, delivery, source = 'cart'} = body as {items?: unknown, delivery?: unknown, source?: unknown};
+    if (source !== 'cart' && source !== 'direct') {
+        return {error: 'Nieprawidłowe zamówienie.'};
+    }
 
     if (!Array.isArray(items) || items.length === 0) {
         return {error: 'Koszyk jest pusty.'};
@@ -62,13 +70,16 @@ export function parseOrder(body: unknown, lookup: (sku: string) => CatalogLookup
         }
         lines.push({sku, name: item.name, price: item.price, quantity});
     }
+    if (source === 'direct' && lines.length !== 1) {
+        return {error: 'Nieprawidłowe zamówienie.'};
+    }
 
     const {method, point} = (delivery ?? {}) as {method?: unknown, point?: {id?: unknown, address?: unknown}};
-    if (!isDeliveryMethod(method)) {
+    if (!isDeliveryMethod(method) || !isOfferedFor(method, source)) {
         return {error: 'Wybierz sposób dostawy.'};
     }
     if (method !== 'paczkomat') {
-        return {order: {lines, delivery: {method}}};
+        return {order: {lines, delivery: {method}, source}};
     }
 
     if (typeof point?.id !== 'string' || !POINT_ID.test(point.id)) {
@@ -76,5 +87,5 @@ export function parseOrder(body: unknown, lookup: (sku: string) => CatalogLookup
     }
     const address = typeof point.address === 'string' ? point.address.slice(0, MAX_ADDRESS_LENGTH) : '';
 
-    return {order: {lines, delivery: {method, point: {id: point.id.toUpperCase(), address}}}};
+    return {order: {lines, delivery: {method, point: {id: point.id.toUpperCase(), address}}, source}};
 }

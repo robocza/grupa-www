@@ -1,0 +1,84 @@
+---
+// The delivery choice, order summary and pay button, inside a page's <form>. Used by the cart's delivery
+// step (/sklep/dostawa) and the buy-now page (/sklep/kup/<slug>); the page drives it with
+// setupDeliveryForm() from src/lib/delivery-form.ts.
+import { SHIPPING, PICKUP_CONTACT, isOfferedFor, type DeliveryMethod } from "@lib/shipping";
+import type { OrderSource } from "@lib/checkout";
+import { formatPrice } from "@lib/price";
+
+if (!import.meta.env.PUBLIC_INPOST_GEOWIDGET_TOKEN) {
+    console.warn('PUBLIC_INPOST_GEOWIDGET_TOKEN is not set: the Paczkomat map will not load.');
+}
+
+interface Props {
+    // The delivery step's page title already says "Dostawa"; the buy-now page shows the legend.
+    showLegend?: boolean;
+    // Decides which methods are offered (see isOfferedFor()); must match the source the page sends.
+    source: OrderSource;
+}
+
+const { showLegend = false, source } = Astro.props;
+const methods = (Object.entries(SHIPPING) as [DeliveryMethod, typeof SHIPPING[DeliveryMethod]][])
+    .filter(([method]) => isOfferedFor(method, source));
+const linkClass = "underline hover:text-white hover:bg-black";
+const locale = Astro.currentLocale;
+---
+<fieldset>
+    <legend class:list={showLegend ? "text-xl uppercase mb-2" : "sr-only"}>Sposób dostawy</legend>
+    <div class="flex flex-col gap-4">
+        {methods.map(([method, option]) => (
+            <div class="border-2 border-black has-[:checked]:bg-black has-[:checked]:text-white">
+                <label class="flex justify-between gap-4 p-4 text-xl cursor-pointer has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2">
+                    <span class="flex gap-3 items-baseline">
+                        <input type="radio" name="method" value={method} class="accent-white" required />
+                        {option.label}
+                    </span>
+                    <span class="shrink-0">{option.price === 0 ? "0 zł" : formatPrice(option.price, locale)}</span>
+                </label>
+            </div>
+        ))}
+    </div>
+</fieldset>
+
+{isOfferedFor('event', source) && (
+    <div data-details="event" class="mt-4 text-lg" hidden>
+        <p>Po zapłacie pokaż nam potwierdzenie na ekranie telefonu, a wydamy Ci zamówienie na miejscu.</p>
+    </div>
+)}
+
+<div data-details="pickup" class="mt-4 text-lg" hidden>
+    <p>
+        Termin odbioru umów mailowo: <a class={linkClass} href={`mailto:${PICKUP_CONTACT.email}`}>{PICKUP_CONTACT.email}</a>
+        lub na Instagramie: <a class={linkClass} href={`https://www.instagram.com/${PICKUP_CONTACT.instagram}/`}>@{PICKUP_CONTACT.instagram}</a>.
+    </p>
+    <p>Apteka Designu, Mikołaja Kopernika 19A, 31-501 Kraków.</p>
+</div>
+
+<div data-details="paczkomat" class="mt-4" hidden>
+    <div id="point-selected" hidden>
+        <p class="text-lg">Wybrany paczkomat:</p>
+        <p class="text-xl"><strong id="point-id"></strong> <span id="point-address"></span></p>
+        <button id="point-change" type="button" class={`text-lg mt-2 ${linkClass}`}>Zmień paczkomat</button>
+    </div>
+    <div id="point-picker">
+        <p class="text-lg mb-2">Wybierz paczkomat na mapie:</p>
+        <div id="geowidget" class="h-[500px] border-2 border-black"></div>
+    </div>
+</div>
+
+<div data-details="courier" class="mt-4 text-lg" hidden>
+    <p>Adres dostawy podasz w następnym kroku, przy płatności.</p>
+</div>
+
+<dl class="mt-8 text-xl flex flex-col items-end gap-1">
+    <div class="flex gap-4"><dt>Produkty:</dt><dd id="sum-products"></dd></div>
+    <div class="flex gap-4"><dt>Dostawa:</dt><dd id="sum-shipping">—</dd></div>
+    <div class="flex gap-4 text-2xl uppercase"><dt>Razem:</dt><dd id="sum-total"></dd></div>
+</dl>
+
+<div class="mt-6 flex flex-col items-end gap-4">
+    <p id="delivery-error" class="text-lg" role="alert"></p>
+    <button id="delivery-submit" type="submit" class="w-full sm:w-auto border-2 border-black bg-black text-white uppercase text-xl px-8 py-3 hover:bg-white hover:text-black disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-black disabled:hover:text-white" disabled>
+        Przejdź do płatności
+    </button>
+</div>

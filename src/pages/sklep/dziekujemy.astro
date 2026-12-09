@@ -32,6 +32,10 @@ const method = isDeliveryMethod(deliveryMethod) ? deliveryMethod : null;
 const lines = session?.line_items?.data ?? [];
 // Lines and shipping are shown before discounts; a promotion code's discount gets its own row.
 const discount = session?.total_details?.amount_discount ?? 0;
+// On-site pickup: the buyer shows this page to the seller, who hands the order over once it says paid.
+const paidAt = session?.created
+    ? new Intl.DateTimeFormat('pl-PL', {dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Warsaw'}).format(new Date(session.created * 1000))
+    : null;
 const linkClass = "underline hover:text-white hover:bg-black";
 const locale = Astro.currentLocale;
 ---
@@ -45,18 +49,32 @@ const locale = Astro.currentLocale;
 
         {!placed && (
             <div class="text-2xl mt-6">
+
                 <p>Nie znaleźliśmy tego zamówienia albo płatność nie została dokończona.</p>
                 <p class="mt-4"><Link url="/sklep/koszyk/" text="Wróć do koszyka" /></p>
             </div>
         )}
 
         {placed && session && (
-            <div class="mt-6" data-order-placed>
-                <p class="text-2xl">
-                    {paid
-                        ? "Płatność została przyjęta. Przygotowujemy Twoje zamówienie i wyślemy je najszybciej jak potrafimy."
-                        : "Zamówienie zostało złożone, a płatność jest jeszcze przetwarzana. Zajmiemy się nim, gdy tylko ją otrzymamy."}
-                </p>
+            <div class="mt-6" data-order-placed data-source={session.metadata?.source ?? 'cart'}>
+                {method === 'event' ? (
+                    <div class:list={["border-4 border-black p-6 text-center", {"bg-black text-white": paid}]}>
+                        <p class="text-4xl md:text-5xl uppercase">{paid ? "Opłacone" : "Płatność w toku"}</p>
+                        {session.customer_details?.name && <p class="text-2xl mt-4">{session.customer_details.name}</p>}
+                        {paidAt && <p class="text-xl mt-2">{paidAt}</p>}
+                        <p class="text-xl mt-4">
+                            {paid
+                                ? "Pokaż ten ekran przy stoisku, a wydamy Ci zamówienie."
+                                : "Poczekaj chwilę i odśwież stronę. Wydamy zamówienie, gdy płatność zostanie przyjęta."}
+                        </p>
+                    </div>
+                ) : (
+                    <p class="text-2xl">
+                        {paid
+                            ? "Płatność została przyjęta. Przygotowujemy Twoje zamówienie i wyślemy je najszybciej jak potrafimy."
+                            : "Zamówienie zostało złożone, a płatność jest jeszcze przetwarzana. Zajmiemy się nim, gdy tylko ją otrzymamy."}
+                    </p>
+                )}
 
                 {method === 'pickup' && (
                     <p class="text-xl mt-6">
@@ -110,8 +128,11 @@ const locale = Astro.currentLocale;
 <script>
     import {clearCart, clearDelivery} from '@lib/cart';
 
-    // Only clear the cart once Stripe confirms the order was placed.
-    if (document.querySelector('[data-order-placed]')) {
+    // Only clear the cart once Stripe confirms the order was placed, and only for orders from the cart:
+    // buying a single product on its buy-now page leaves the cart as it was. Orders from before `source`
+    // existed come from the cart: the page renders them as 'cart'.
+    const order = document.querySelector<HTMLElement>('[data-order-placed]');
+    if (order && order.dataset.source === 'cart') {
         clearCart();
         clearDelivery();
     }

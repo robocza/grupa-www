@@ -1,0 +1,172 @@
+---
+// Buy-now page of a product: variant, quantity and delivery on one page, then straight to payment, without
+// the cart (which it leaves alone). Meant for links and QR codes, e.g. when selling at an event.
+import { Image } from 'astro:assets';
+import Layout from "@layouts/Layout.astro";
+import Container from "@components/Container.astro";
+import Link from "@components/Link.astro";
+import SectionHeader from "@components/SectionHeader.astro";
+import DeliveryOptions from "@components/DeliveryOptions.astro";
+import { getActiveProducts, formatPrice, isVariantAvailable, type Product } from "@lib/shop";
+import { MAX_QUANTITY } from "@lib/cart";
+
+export async function getStaticPaths() {
+    const products = await getActiveProducts();
+
+    return products.map(product => ({
+        params: { slug: product.id }, props: { product },
+    }));
+}
+
+interface Props {
+    product: Product;
+}
+
+const { product } = Astro.props;
+const { name, images, variants } = product.data;
+const locale = Astro.currentLocale;
+
+const options = variants.map(variant => ({
+    ...variant,
+    available: isVariantAvailable(product, variant),
+    formattedPrice: formatPrice(variant.price, locale),
+}));
+
+// Preselect the first available variant; if none is available, the product is sold out.
+const selected = options.find(option => option.available) ?? options[0];
+const soldOut = !selected.available;
+
+const quantityButton = "border-2 border-black w-10 h-10 text-xl hover:bg-black hover:text-white disabled:opacity-40 disabled:hover:bg-white disabled:hover:text-black";
+---
+<Layout title={`Kup: ${name}`} description={product.data.summary} image={`/og/sklep/${product.id}.jpg`} imageAlt={images[0].alt || name}>
+    <Container>
+        <div class="mt-10 text-xl">
+            <Link url={`/sklep/${product.id}`} text="← Opis produktu" />
+        </div>
+        <div class="mt-2">
+            <SectionHeader>
+                <Fragment slot="title">Kup teraz</Fragment>
+            </SectionHeader>
+        </div>
+
+        <div class="flex items-center gap-4 mt-6">
+            <Image class="w-24 h-24 sm:w-32 sm:h-32 border-2 border-black object-cover shrink-0" src={images[0].src} alt={images[0].alt} width="256" loading="eager" optimize />
+            <div>
+                <h1 class="text-2xl md:text-3xl">{name}</h1>
+                <p id="buy-price" class="text-xl uppercase mt-1">{selected.formattedPrice}</p>
+            </div>
+        </div>
+
+        {soldOut && (
+            <div class="text-2xl mt-6">
+                <p>Ten produkt jest wyprzedany.</p>
+                <p class="mt-4"><Link url="/sklep/" text="← Wróć do sklepu" /></p>
+            </div>
+        )}
+
+        {!soldOut && (
+            <Fragment>
+                <noscript>
+                    <p class="text-2xl mt-6">Zamówienie wymaga włączonej obsługi JavaScript.</p>
+                </noscript>
+                <p id="delivery-cancelled" class="text-xl mt-6 border-2 border-black p-4" role="status" hidden>
+                    Płatność została anulowana. Możesz spróbować ponownie.
+                </p>
+
+                <form id="buy-form" class="mt-6">
+                    {options.length > 1 && (
+                        <fieldset class="mb-6">
+                            <legend class="text-xl uppercase mb-2">Wariant</legend>
+                            <div class="flex flex-wrap gap-2">
+                                {options.map(option => (
+                                    <label class="border-2 border-black px-4 py-2 text-xl cursor-pointer has-[:checked]:bg-black has-[:checked]:text-white has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-40 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2">
+                                        <input
+                                            type="radio"
+                                            name="sku"
+                                            class="sr-only"
+                                            value={option.sku}
+                                            checked={option === selected}
+                                            disabled={!option.available}
+                                            data-price={option.price}
+                                            data-formatted-price={option.formattedPrice}
+                                        />
+                                        <span class:list={{"line-through": !option.available}}>{option.label}</span>
+                                        {!option.available && <span class="sr-only"> (wyprzedane)</span>}
+                                    </label>
+                                ))}
+                            </div>
+                        </fieldset>
+                    )}
+                    {options.length === 1 && <input type="hidden" name="sku" value={selected.sku} data-price={selected.price} />}
+
+                    <div class="mb-6">
+                        <p class="text-xl uppercase mb-2" id="buy-quantity-label">Ilość</p>
+                        <div class="flex items-center gap-2" role="group" aria-labelledby="buy-quantity-label">
+                            <button id="buy-decrease" type="button" class={quantityButton} aria-label="Zmniejsz ilość" disabled>−</button>
+                            <span id="buy-quantity" class="w-8 text-center text-xl" aria-live="polite" data-max={MAX_QUANTITY}>1</span>
+                            <button id="buy-increase" type="button" class={quantityButton} aria-label="Zwiększ ilość">+</button>
+                        </div>
+                    </div>
+
+                    <DeliveryOptions showLegend source="direct" />
+                </form>
+            </Fragment>
+        )}
+    </Container>
+</Layout>
+
+<script>
+    import {setupDeliveryForm, showCancelledNotice} from '@lib/delivery-form';
+
+    const form = document.getElementById('buy-form') as HTMLFormElement | null;
+
+    if (form) {
+        const price = document.getElementById('buy-price')!;
+        const quantityValue = document.getElementById('buy-quantity')!;
+        const decrease = document.getElementById('buy-decrease') as HTMLButtonElement;
+        const increase = document.getElementById('buy-increase') as HTMLButtonElement;
+        const maxQuantity = Number(quantityValue.dataset.max);
+
+        let quantity = 1;
+
+        // The checked variant, or the only one (a hidden input).
+        function selectedVariant(): HTMLInputElement {
+            return form!.querySelector<HTMLInputElement>('input[name="sku"]:checked, input[name="sku"][type="hidden"]')!;
+        }
+
+        const deliveryForm = setupDeliveryForm(form, {
+            // Mostly used at events: on-site pickup is chosen, the other methods are a click away.
+            initialDelivery: {method: 'event'},
+            subtotal: () => Number(selectedVariant().dataset.price) * quantity,
+            items: () => [{sku: selectedVariant().value, quantity}],
+            source: 'direct',
+        });
+
+        function render() {
+            quantityValue.textContent = String(quantity);
+            decrease.disabled = quantity <= 1;
+            increase.disabled = quantity >= maxQuantity;
+            deliveryForm.render();
+        }
+
+        function setQuantity(next: number) {
+            quantity = Math.min(maxQuantity, Math.max(1, next));
+            render();
+        }
+
+        decrease.addEventListener('click', () => setQuantity(quantity - 1));
+        increase.addEventListener('click', () => setQuantity(quantity + 1));
+
+        form.querySelectorAll<HTMLInputElement>('input[name="sku"][type="radio"]').forEach(input => {
+            input.addEventListener('change', () => {
+                price.textContent = input.dataset.formattedPrice ?? '';
+                render();
+            });
+        });
+
+        // A reload can restore another checked variant than the one the page was built with.
+        price.textContent = selectedVariant().dataset.formattedPrice ?? price.textContent;
+        showCancelledNotice(document.getElementById('delivery-cancelled')!);
+        render();
+    }
+</script>

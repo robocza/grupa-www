@@ -181,3 +181,15 @@ Everything was upgraded to the latest versions, one step per commit: Node 26 (Do
 - Astro 6+ never upscales images, so a variant larger than the source image comes out at the source's size.
 - TypeScript 7 is held back: Astro's editor plugin and `astro check` don't support it yet. `tsconfig.json` is ready for it.
 - To do: check checkout on a Netlify deploy (tested locally with the built function and Stripe test mode only).
+
+## Direct purchase / buy-now page (2026-12-09)
+
+For selling at events (e.g. book talks, through a QR code): buy one product without the cart, still through the shop.
+
+- `/sklep/kup/<slug>` exists for every active product (variant, quantity, delivery, pay). It is not linked from the site; links are shared by hand (e.g. `/kup-kjut-akceleracjonizm` redirects to the book's page).
+- The delivery block is shared with `/sklep/dostawa`: `src/components/DeliveryOptions.astro` + `src/lib/delivery-form.ts`.
+- Checkout takes `source: 'cart' | 'direct'` (direct = exactly one product) and stores it in the session metadata. `dziekujemy` only empties the cart for cart orders; a cancelled direct payment returns to the buy-now page.
+- Delivery method `event`, "Odbiór na miejscu (wydarzenie)", 0 zł: `directOnly` in `src/lib/shipping.ts`, so only the buy-now page offers it (preselected) and the server rejects it for cart orders. Someone choosing it from home is handled by contacting them (owner's decision, no CMS events collection).
+- For `event` Stripe asks no phone number (InPost was the reason it is required). The billing address stays required: the admin panel needs the customer's country to import an order, and with `auto` Stripe may collect no address (e.g. BLIK). Making it optional needs a change in administracja first.
+- `dziekujemy` shows a large "Opłacone" box for `event` orders, shown to the seller at the stand.
+- Admin panel: the `event` shipping rate is created automatically from `metadata.code`. Sellers mark these orders "zrealizowane" by hand, on purpose. Idea for later: a quick way to do that on a phone.

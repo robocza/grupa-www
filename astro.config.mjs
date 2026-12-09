@@ -37,9 +37,9 @@ export default defineConfig({
         service: {entrypoint: "./src/lib/image-service.ts"}
     },
     redirects: {
-        // Printed/shared link for the book. Temporary (302), so browsers don't cache it and it can
-        // be changed if the product's slug ever changes in the CMS.
-        "/kup-kjut-akceleracjonizm": {status: 302, destination: "/sklep/ksiazka-kjut-akceleracjonizm"}
+        // Printed/shared link for the book (QR codes at talks), to its buy-now page. Temporary (302), so
+        // browsers don't cache it and it can be changed if the product's slug ever changes in the CMS.
+        "/kup-kjut-akceleracjonizm": {status: 302, destination: "/sklep/kup/ksiazka-kjut-akceleracjonizm"}
     },
     vite: {
         plugins: [tailwindcss()],

@@ -1,4 +1,4 @@
-import {isDeliveryMethod, type Delivery} from './shipping';
+import {isDeliveryMethod, isOfferedFor, type Delivery} from './shipping';
 
 // Client-side cart kept in localStorage. Only SKUs and quantities are stored; names and
 // prices come from /sklep/katalog.json and are checked again at checkout.
@@ -102,7 +102,7 @@ export function getDelivery(): Delivery | null {
     try {
         const delivery = JSON.parse(localStorage.getItem(DELIVERY_KEY) ?? 'null');
 
-        return isDeliveryMethod(delivery?.method) ? delivery : null;
+        return isDeliveryMethod(delivery?.method) && isOfferedFor(delivery.method, 'cart') ? delivery : null;
     } catch {
         return null;
     }

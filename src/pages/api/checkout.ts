@@ -1,6 +1,6 @@
 import type {APIRoute} from 'astro';
 import {getStripe} from '@lib/stripe';
-import {getCatalog, itemName, isVariantAvailable} from '@lib/shop';
+import {getCatalog, itemName, isVariantAvailable, type CatalogEntry} from '@lib/shop';
 import {parseOrder, type Order} from '@lib/checkout';
 import {SHIPPING, PICKUP_CONTACT} from '@lib/shipping';
 
@@ -17,12 +17,24 @@ function json(body: unknown, status = 200): Response {
 const PRIVACY_NOTICE = 'Administratorem danych osobowych podanych w formularzu jest Fundacja Grupa Robocza. '
     + 'Zasady przetwarzania danych oraz Twoje uprawnienia z tym związane opisane są w polityce prywatności.';
 
+// A cancelled payment goes back to where the order started. A direct order has exactly one product.
+function cancelPath({source, lines}: Order, catalog: Map<string, CatalogEntry>): string {
+    switch (source) {
+        case 'cart':
+            return '/sklep/dostawa/?anulowano';
+        case 'direct':
+            return `/sklep/kup/${catalog.get(lines[0].sku)!.product.id}/?anulowano`;
+    }
+}
+
 function deliveryMessage({delivery}: Order): string | undefined {
     switch (delivery.method) {
         case 'paczkomat':
             return `Dostawa do Paczkomatu InPost ${delivery.point!.id}${delivery.point!.address ? ` (${delivery.point!.address})` : ''}.`;
         case 'pickup':
             return `Odbiór osobisty w Aptece Designu. Termin umów mailowo: ${PICKUP_CONTACT.email} lub na Instagramie: @${PICKUP_CONTACT.instagram}.`;
+        case 'event':
+            return 'Odbiór na miejscu: po zapłacie pokaż nam potwierdzenie na ekranie telefonu.';
         case 'courier':
             return undefined;
     }
@@ -55,7 +67,8 @@ export const POST: APIRoute = async ({request}) => {
     const {order} = result;
     const {method, point} = order.delivery;
     const shipping = SHIPPING[method];
-    const metadata: Record<string, string> = {delivery_method: method};
+    // `source` tells the order confirmation page whether to empty the cart.
+    const metadata: Record<string, string> = {delivery_method: method, source: order.source};
     if (point) {
         metadata.paczkomat_id = point.id;
         metadata.paczkomat_address = point.address;
@@ -101,11 +114,12 @@ export const POST: APIRoute = async ({request}) => {
             }],
             // Only the courier needs a shipping address, and we ship to Poland only.
             shipping_address_collection: method === 'courier' ? {allowed_countries: ['PL']} : undefined,
+            // Always required: the admin panel needs the customer's address (at least the country) to
+            // import an order, and with 'auto' Stripe may collect none (e.g. for BLIK).
             billing_address_collection: 'required',
             // The customer's full name is always required, whatever the payment method.
             name_collection: {individual: {enabled: true, optional: false}},
-            // InPost needs a phone number for lockers.
-            phone_number_collection: {enabled: true},
+            phone_number_collection: {enabled: shipping.needsPhone},
             // "Purchasing as a business" checkbox with business name and tax ID (NIP).
             tax_id_collection: {enabled: true},
             // Codes are created in the Stripe Dashboard (coupons and promotion codes).
@@ -119,7 +133,7 @@ export const POST: APIRoute = async ({request}) => {
             metadata,
             payment_intent_data: {metadata},
             success_url: `${origin}/sklep/dziekujemy?session_id={CHECKOUT_SESSION_ID}`,
-            cancel_url: `${origin}/sklep/dostawa/?anulowano`,
+            cancel_url: `${origin}${cancelPath(order, catalog)}`,
         });
 
         return json({url: session.url});
