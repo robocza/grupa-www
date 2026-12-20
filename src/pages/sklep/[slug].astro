@@ -5,6 +5,7 @@ import Layout from "@layouts/Layout.astro";
 import Container from "@components/Container.astro";
 import Link from "@components/Link.astro";
 import CartLink from "@components/CartLink.astro";
+import ShopNotice from "@components/ShopNotice.astro";
 import { getActiveProducts, formatPrice, isVariantAvailable, type Product } from "@lib/shop";
 
 export async function getStaticPaths() {
@@ -99,6 +100,7 @@ const initialImage = selected.image
                     </button>
                     <p id="product-added" class="text-xl mt-4" role="status"></p>
                 </form>
+                <ShopNotice class="mt-6" />
 
                 <article class="prose prose-lg mt-10">
                     <Content />

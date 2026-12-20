@@ -1,0 +1,28 @@
+---
+// A temporary notice for shop customers, such as a shipping break. It stops showing once `until` has passed:
+// a build after that date leaves it out, and on a page built earlier the script below hides it.
+// To show a new notice, change the text and `until`.
+
+interface Props {
+    class?: string;
+}
+
+const { class: className } = Astro.props;
+
+// The first moment the notice no longer applies (Polish time).
+const until = "2027-01-04T00:00:00+01:00";
+const active = new Date() < new Date(until);
+---
+{active && (
+    <p class:list={["shop-notice text-xl border-2 border-black p-4", className]} data-until={until}>
+        Przerwa świąteczna: zamówienia złożone między 21 grudnia a 3 stycznia wyślemy po 3 stycznia.
+    </p>
+)}
+
+<script>
+    for (const notice of document.querySelectorAll<HTMLElement>('.shop-notice')) {
+        if (new Date() >= new Date(notice.dataset.until!)) {
+            notice.hidden = true;
+        }
+    }
+</script>

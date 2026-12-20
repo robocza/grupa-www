@@ -4,6 +4,7 @@ import Layout from "@layouts/Layout.astro";
 import Container from "@components/Container.astro";
 import SectionHeader from "@components/SectionHeader.astro";
 import CartLink from "@components/CartLink.astro";
+import ShopNotice from "@components/ShopNotice.astro";
 import { getActiveProducts, isAvailable, lowestPrice, hasPriceRange, formatPrice } from "@lib/shop";
 
 const products = await getActiveProducts();
@@ -19,6 +20,7 @@ const locale = Astro.currentLocale;
                 <Fragment slot="title">Sklep</Fragment>
             </SectionHeader>
         </div>
+        <ShopNotice class="mt-6" />
         {products.length === 0 && (
             <p class="text-2xl mt-6">Sklep jest chwilowo pusty. Zajrzyj wkrótce!</p>
         )}

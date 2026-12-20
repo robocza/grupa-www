@@ -7,6 +7,7 @@ import Container from "@components/Container.astro";
 import Link from "@components/Link.astro";
 import SectionHeader from "@components/SectionHeader.astro";
 import DeliveryOptions from "@components/DeliveryOptions.astro";
+import ShopNotice from "@components/ShopNotice.astro";
 import { getActiveProducts, formatPrice, isVariantAvailable, type Product } from "@lib/shop";
 import { MAX_QUANTITY } from "@lib/cart";
 
@@ -66,6 +67,7 @@ const quantityButton = "border-2 border-black w-10 h-10 text-xl hover:bg-black h
 
         {!soldOut && (
             <Fragment>
+                <ShopNotice class="mt-6" />
                 <noscript>
                     <p class="text-2xl mt-6">Zamówienie wymaga włączonej obsługi JavaScript.</p>
                 </noscript>
